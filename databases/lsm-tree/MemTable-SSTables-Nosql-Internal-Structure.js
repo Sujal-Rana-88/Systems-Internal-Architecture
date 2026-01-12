@@ -3,13 +3,14 @@
    ============================================================ */
 
 const fs = require("fs");
+const path = require("path");
 
 class LSMTree {
   constructor(threshold = 4, walFile = "wal.log") {
     this.memTable = new Map();
     this.sstables = [];
     this.threshold = threshold;
-    this.walFile = walFile;
+    this.walFile = path.join(__dirname, walFile);
 
     this.recover();
   }
@@ -19,10 +20,10 @@ class LSMTree {
   }
 
   put(key, value) {
-    // 1️ WAL first
+    // 1) Write to WAL first
     this.writeWAL(key, value);
 
-    // 2️ Then memtable
+    // 2) Then memtable
     this.memTable.set(key, value);
 
     if (this.memTable.size >= this.threshold) {
@@ -35,14 +36,17 @@ class LSMTree {
     this.sstables.push(sstable);
     this.memTable.clear();
 
-    // 3️ WAL can be cleared after flush
+    // 3) Clear WAL after flush
     fs.writeFileSync(this.walFile, "");
   }
 
   recover() {
     if (!fs.existsSync(this.walFile)) return;
 
-    const lines = fs.readFileSync(this.walFile, "utf-8").trim().split("\n");
+    const raw = fs.readFileSync(this.walFile, "utf-8").trim();
+    if (!raw) return;
+
+    const lines = raw.split("\n");
     for (const line of lines) {
       if (!line) continue;
       const { key, value } = JSON.parse(line);
